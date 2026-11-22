@@ -1,0 +1,6 @@
+# Claves y datos que nunca van al repo (es público)
+deploy/.env
+deploy/backups/
+deploy/migracion/
+*.dump
+*credenciales*.json

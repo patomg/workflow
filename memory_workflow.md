@@ -116,7 +116,15 @@ Pasos sugeridos:
 
 ---
 
-## Hosting: estado (EN CURSO — registro de Oracle COMPLETADO el 09-10-2026)
+## Hosting: PLAN NUEVO (22-11-2026) — Oracle DESCARTADO
+Oracle Santiago no tenía capacidad ARM. Decisión de Patricio:
+1. **Desarrollo:** Docker Compose (n8n + Postgres) en su notebook Windows, expuesto con **Cloudflare Tunnel** (`cloudflared` dentro del compose, perfil `dev`) para el webhook de **Meta (WhatsApp Cloud API)**. Requiere un dominio en Cloudflare (ej. `dev.tudominio.cl`).
+2. **Producción desde el 6-dic-2026:** el MISMO compose en **Hetzner CX22** (o el equivalente de 2 vCPU/4 GB si CX22 ya no se vende; ubicación en Europa) con **Caddy** + HTTPS (perfil `prod`, ej. `bot.tudominio.cl`, registro DNS "DNS only").
+- Todo está en `deploy/` (rama `claude/gallant-heisenberg-gbwbmd`): `docker-compose.yml`, `.env.example`, `Caddyfile`, `scripts/backup.sh`, `scripts/restore.sh` y `README.md` con el paso a paso. Probado el 22-11 en contenedor: n8n 2.48.7 + Postgres 17 levantan, y backup → borrar todo → restore conserva flujos y credenciales.
+- **Portabilidad:** misma `N8N_ENCRYPTION_KEY` en dev y prod; se migra la BASE COMPLETA con pg_dump/pg_restore (mismos IDs, cero cambios en flujos); misma `N8N_VERSION`; las URLs salen de `N8N_DOMAIN`. Entre ambientes solo cambia el contenido de las credenciales (app de Meta dev vs prod: una app por ambiente, porque cada app tiene una sola URL de webhook).
+- **Migración desde el n8n viejo (npx, SQLite):** usar como `N8N_ENCRYPTION_KEY` la `encryptionKey` de `C:\Users\pato_\.n8n\config`, exportar con `npx n8n@2.48.7 export:entities` e importar con `import:entities --truncateTables --skipMigrationChecks` (probado: conserva IDs y credenciales).
+
+## Hosting: historial Oracle (ya no aplica)
 
 **Novedad 09-10-2026:** Patricio confirmó que el registro en Oracle Cloud ya está listo (se destrabó el bloqueo de la tarjeta). Siguiente paso: crear la VM Ampere A1 (Always Free) — ver "Plan de hosting" más abajo. Lo que sigue (bloqueo de la tarjeta) queda como historial.
 **Actualización 13-10-2026:** Patricio volvió a crear la cuenta y está "esperando confirmación" de Oracle (aprovisionamiento). El Cloud Account Name podría ya no ser `patogc`: confirmarlo en el email de bienvenida de Oracle cuando llegue. Recomendado crear la VM desde el PC (no el celular) para que la llave SSH `.key` quede en el PC.
@@ -167,7 +175,7 @@ Se descartó AWS (aunque Patricio tiene cuenta de estudiante) porque los crédit
 - Confirmar alerta "Down" de UptimeRobot (ver punto 5).
 - Publicar el post de LinkedIn con captura del chat.
 - Grabar video demo y definir oferta/precios (ver "Plan de monetización").
-- Hosting (Oracle Cloud): registro listo (09-10-2026); siguiente paso crear la VM Ampere.
+- Hosting: ver "PLAN NUEVO (22-11-2026)" — dev en notebook con Docker + Cloudflare Tunnel; prod en Hetzner desde el 6-dic.
 - Mejora #7 (imágenes) HECHA; opcional: collage "Nuestros cortes".
 
 ### Mejora #7 — Imágenes en el bot (HECHA y probada con precios)
