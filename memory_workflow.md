@@ -18,7 +18,7 @@ Si falla el envío con imagen o del menú (salida de error) → cae a Enviar res
 AI Agent (salida de error, roja) → Mensaje de respaldo (Twilio)
 
 Nodos:
-1. **Webhook** (`webhook` v2): POST `/whatsapp`. URL producción: `https://scouring-staunch-robe.ngrok-free.dev/webhook/whatsapp`
+1. **Webhook** (`webhook` v2): POST `/whatsapp`. URL producción: `https://<tu-dominio-ngrok>/webhook/whatsapp`
 2. **¿Ya es contacto?** (`dataTable` v1.1, get): busca en la tabla "contactos" (ID `pxToH6Fe86Yt9pRC`, columna `phone`) el `From` del Webhook. `alwaysOutputData: true` (si no hay fila, igual sigue con un item vacío).
 3. **¿Es nuevo?** (`if` v2.3): verdadero si `$json.id` no existe.
 4. **Guardar contacto** (`dataTable`, insert): guarda `phone` = `From` del Webhook.
@@ -75,15 +75,14 @@ Columna `phone` (formato `whatsapp:+569...`). Para volver a ver la bienvenida co
 ## Infraestructura local (PC de Patricio, Windows)
 
 - **n8n**: se corre con `npx n8n` (no requiere carpeta fija).
-- **ngrok**: dominio fijo gratis reservado: `scouring-staunch-robe.ngrok-free.dev`. Ejecutable en `C:\Users\pato_\AppData\Local\Microsoft\WinGet\Links\ngrok.exe` (NO usar el paquete npm de ngrok, Windows Defender lo bloquea como falso positivo).
+- **ngrok**: dominio fijo gratis reservado: `<tu-dominio-ngrok>`. Ejecutable en `%USERPROFILE%\AppData\Local\Microsoft\WinGet\Links\ngrok.exe` (NO usar el paquete npm de ngrok, Windows Defender lo bloquea como falso positivo).
 - **Problema de versiones de Node resuelto**: el PC tiene 3 instalaciones de Node compitiendo (fnm, nvm-windows en `C:\nvm4w\nodejs`, y una standalone en `C:\Program Files\nodejs`). `fnm` gana la carrera del PATH y estaba clavado en v18 (rompe n8n). Fix aplicado: se corrió `nvm use 22.22.3` como Administrador para fijar la versión 22 en `C:\nvm4w\nodejs`, y el script de auto-inicio fuerza ese path al principio del PATH para evitar que fnm interfiera.
-- **Remote Control de Claude Code** (15-10-2026): Patricio lo dejó funcionando en su PC (`claude remote-control` en PowerShell) para manejar el PC desde el celular (comandos y archivos, sin pantalla). Para ver la pantalla: Chrome Remote Desktop. La sesión de Claude en la nube NO llega al PC; el trabajo local (SSH a la VM, comandos) se hace desde la sesión de Remote Control.
 - **Script de auto-inicio creado**: `iniciar-bot.bat` en el Escritorio. Contenido:
   ```bat
   @echo off
   set PATH=C:\nvm4w\nodejs;%PATH%
-  set WEBHOOK_URL=https://scouring-staunch-robe.ngrok-free.dev/
-  start "ngrok" "C:\Users\pato_\AppData\Local\Microsoft\WinGet\Links\ngrok.exe" http 5678 --domain=scouring-staunch-robe.ngrok-free.dev
+  set WEBHOOK_URL=https://<tu-dominio-ngrok>/
+  start "ngrok" "%USERPROFILE%\AppData\Local\Microsoft\WinGet\Links\ngrok.exe" http 5678 --domain=<tu-dominio-ngrok>
   timeout /t 3 /nobreak >nul
   start "n8n" cmd /k npx n8n
   ```
@@ -93,7 +92,7 @@ Columna `phone` (formato `whatsapp:+569...`). Para volver a ver la bienvenida co
 ---
 
 ## Modelo de IA: por qué Groq y no Anthropic/Gemini
-- Anthropic (Claude API) requiere billing con tarjeta real, y Patricio no tiene tarjeta ni plata — su suscripción de Claude.ai NO da créditos de API (son sistemas de facturación separados). Descartado por ahora.
+- Anthropic (Claude API) requiere billing con tarjeta real — la suscripción de Claude.ai NO da créditos de API (son sistemas de facturación separados). Descartado por ahora.
 - Gemini 2.5 Pro: cuota gratis en 0 para esta cuenta/proyecto (no es un límite temporal, es cero de entrada). Gemini Flash sí tenía cuota gratis pero sufría el mismo bug de "respuesta vacía" que Groq (ver arriba, ya resuelto arquitectónicamente).
 - Groq (`openai/gpt-oss-20b`, gratis): funciona bien. Límite de tokens/minuto bajo en el modelo de 120b, por eso se usa el de 20b.
 
@@ -122,22 +121,13 @@ Oracle Santiago no tenía capacidad ARM. Decisión de Patricio:
 2. **Producción desde el 6-dic-2026:** el MISMO compose en **Hetzner CX22** (o el equivalente de 2 vCPU/4 GB si CX22 ya no se vende; ubicación en Europa) con **Caddy** + HTTPS (perfil `prod`, ej. `bot.tudominio.cl`, registro DNS "DNS only").
 - Todo está en `deploy/` (rama `claude/gallant-heisenberg-gbwbmd`): `docker-compose.yml`, `.env.example`, `Caddyfile`, `scripts/backup.sh`, `scripts/restore.sh` y `README.md` con el paso a paso. Probado el 22-11 en contenedor: n8n 2.48.7 + Postgres 17 levantan, y backup → borrar todo → restore conserva flujos y credenciales.
 - **Portabilidad:** misma `N8N_ENCRYPTION_KEY` en dev y prod; se migra la BASE COMPLETA con pg_dump/pg_restore (mismos IDs, cero cambios en flujos); misma `N8N_VERSION`; las URLs salen de `N8N_DOMAIN`. Entre ambientes solo cambia el contenido de las credenciales (app de Meta dev vs prod: una app por ambiente, porque cada app tiene una sola URL de webhook).
-- **Migración desde el n8n viejo (npx, SQLite):** usar como `N8N_ENCRYPTION_KEY` la `encryptionKey` de `C:\Users\pato_\.n8n\config`, exportar con `npx n8n@2.48.7 export:entities` e importar con `import:entities --truncateTables --skipMigrationChecks` (probado: conserva IDs y credenciales).
+- **Migración desde el n8n viejo (npx, SQLite):** usar como `N8N_ENCRYPTION_KEY` la `encryptionKey` de `%USERPROFILE%\.n8n\config`, exportar con `npx n8n@2.48.7 export:entities` e importar con `import:entities --truncateTables --skipMigrationChecks` (probado: conserva IDs y credenciales).
 
 ## Hosting: historial Oracle (ya no aplica)
 
-**Novedad 09-10-2026:** Patricio confirmó que el registro en Oracle Cloud ya está listo (se destrabó el bloqueo de la tarjeta). Siguiente paso: crear la VM Ampere A1 (Always Free) — ver "Plan de hosting" más abajo. Lo que sigue (bloqueo de la tarjeta) queda como historial.
-**Actualización 13-10-2026:** Patricio volvió a crear la cuenta y está "esperando confirmación" de Oracle (aprovisionamiento). El Cloud Account Name podría ya no ser `patogc`: confirmarlo en el email de bienvenida de Oracle cuando llegue. Recomendado crear la VM desde el PC (no el celular) para que la llave SSH `.key` quede en el PC.
-**14-10-2026:** llegó el correo de Oracle, cuenta ACTIVA. Siguiente: entrar a cloud.oracle.com con el Cloud Account Name del correo y crear la VM (paso 1b).
-
-Se descartó AWS (aunque Patricio tiene cuenta de estudiante) porque los créditos estudiantiles se GASTAN con el uso — no sirven para algo que debe quedar prendido 24/7 indefinidamente.
+Se descartó AWS porque los créditos estudiantiles se GASTAN con el uso — no sirven para algo que debe quedar prendido 24/7 indefinidamente.
 
 **Opción elegida: Oracle Cloud "Always Free" tier** — no es un crédito que se gasta, es una asignación de recursos gratis para siempre (VM ARM Ampere, gratis mientras te quedes en ese tamaño). Requiere tarjeta real solo para verificación de identidad (retención temporal, no cobro real).
-
-### Bloqueo actual
-- Tarjeta **CMR (Falabella crédito)**: rechazada directamente por Oracle/CyberSource ("Your credit card has been declined").
-- Tarjeta **BancoEstado débito (Cuenta RUT)**: NO fue rechazada por ser inválida — Oracle intentó una retención de verificación de **$908 CLP** y falló por **saldo insuficiente** en la Cuenta RUT (llegó email de BancoEstado confirmando esto). Solución: cargar unos **$2.000-3.000 CLP** a la Cuenta RUT y reintentar el registro en signup.cloud.oracle.com. Esto NO se ha hecho todavía — Patricio dijo "por ahora nada" y decidimos volver a modo local mientras tanto.
-- Datos ya usados en el signup de Oracle: país Chile, usuario `pato_gc@outlook.cl`, nombre de cuenta `patogc`, región `Chile Central (Santiago)`.
 
 ### Plan de hosting cuando se retome
 1. ✅ Completar el registro en Oracle Cloud (hecho, 09-10-2026).
@@ -164,7 +154,7 @@ Se descartó AWS (aunque Patricio tiene cuenta de estudiante) porque los crédit
 2. ✅ **Mensaje de respaldo si el bot falla** — hecho (salida de error del AI Agent → Twilio).
 3. ✅ **Mensaje de bienvenida al primer contacto** — hecho (tabla "contactos"). Probado OK.
 4. ✅ **Escalar a humano** — hecho (marca `[ESCALAR]` + aviso al WhatsApp de Patricio). Probado OK.
-5. ✅ **Monitoreo con UptimeRobot** — cuenta creada (login con Google), monitor HTTP(s) sobre `https://scouring-staunch-robe.ngrok-free.dev/healthz` cada 5 min, en verde. No hay que cerrar nada en UptimeRobot al terminar. PENDIENTE confirmar que avisa: al apagar el PC/n8n debería llegar email "Down" en 5-10 min (ojo: la página de advertencia de ngrok gratis podría hacer que marque "Up" aunque n8n esté caído). Si no quiere emails mientras el PC está apagado: abrir el monitor → Pause (y Resume al volver).
+5. ✅ **Monitoreo con UptimeRobot** — cuenta creada (login con Google), monitor HTTP(s) sobre `https://<tu-dominio-ngrok>/healthz` cada 5 min, en verde. No hay que cerrar nada en UptimeRobot al terminar. PENDIENTE confirmar que avisa: al apagar el PC/n8n debería llegar email "Down" en 5-10 min (ojo: la página de advertencia de ngrok gratis podría hacer que marque "Up" aunque n8n esté caído). Si no quiere emails mientras el PC está apagado: abrir el monitor → Pause (y Resume al volver).
 6. ✅ **Demo de rubro específico: PELUQUERÍA / BARBERÍA** — HECHO el 29-09-2026 con el conector de n8n:
    - Creada tabla "q&a barberia" (ID `lo5BymmN88CmElNE`) con las 13 filas de `qa_barberia.csv`.
    - Leer Q&A apunta a la tabla nueva; bienvenida y primera línea del prompt cambiadas a barbería (regla `[ESCALAR]` intacta).
@@ -220,5 +210,4 @@ Al principio del proyecto se entregó un JSON del workflow + un README vía desc
 ## Estilo de comunicación con Patricio
 - **Comando canario:** empezar SIEMPRE cada respuesta con la palabra "Patricio" en la primera línea. Si no aparece, Patricio sabe que algo falló (por ejemplo, que no se leyó esta memoria).
 - Es principiante en n8n, prefiere explicaciones paso a paso con capturas de pantalla cuando no hay conector activo.
-- Sin plata por ahora ("no tengo nada de plata") — cualquier recomendación de costo debe ser honesta sobre alternativas gratis primero.
 - Prefiere ir resolviendo un tema a la vez (ej. explícitamente pidió resolver hosting antes que material de venta, y luego mejoras locales antes que seguir con hosting).
